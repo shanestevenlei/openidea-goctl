@@ -1,6 +1,6 @@
 id = "shanestevenlei.goctl"
 name = "OpenIDEA Goctl"
-version = "0.1.0"
+version = "0.1.1"
 description = "Edit go-zero .api files and generate Go services with goctl."
 authors = ["shanestevenlei"]
 license = "MIT"

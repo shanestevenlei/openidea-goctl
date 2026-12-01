@@ -24,13 +24,13 @@
 
 ## 安装
 
-1. 获取 `.oiplugin` 安装包。本版本尚未发布打包产物，请先从源码构建（见 [从源码构建与校验](#从源码构建与校验)），会得到 `dist/openidea-goctl-0.1.0-unsigned.oiplugin`。
+1. 按[从源码构建与校验](#从源码构建与校验)一节生成本地安装包 `dist/openidea-goctl-local-unsigned.oiplugin`。
 2. 在 OpenIDEA 中打开 **Settings → Plugins → 齿轮 → Install Plugin from Package File…**。
 3. 选择安装包；若 IDE 提示重新加载，按提示操作。
 
 本版本的安装包未签名，OpenIDEA 会在能力授权对话框中给出提示；仍可从磁盘正常安装。
 
-如果要把已安装的同版本 `0.1.0` 换成本次重打包版本，请先卸载原插件再安装。开发期间，如果已经通过目录链接加载了本插件，也请先解除链接，避免插件 ID 冲突。
+如果要把已安装的同版本插件换成本次重打包版本，请先卸载原插件再安装。开发期间，如果已经通过目录链接加载了本插件，也请先解除链接，避免插件 ID 冲突。
 
 ## 使用
 
@@ -56,7 +56,7 @@
 
 ### 类型跳转与查找引用
 
-在路由或字段的类型名上使用 ⌘B 或 Ctrl-click 可跳到类型定义，包括 slice、pointer 和 array 的元素类型；被导入的 API 文件也会参与解析。如果存在多个匹配定义，OpenIDEA 会列出可选目标。在定义上使用 **Find Usages** 可列出引用；点击定义行的 gutter 标记可从引用位置中选择跳转目标。
+按住 ⌘ 点击路由或字段中的类型名，可跳到类型定义。Windows/Linux 上使用 Ctrl + 点击。跳转支持切片、指针和数组中的类型，也支持通过 `import` 引入的定义。存在多个匹配定义时，OpenIDEA 会列出可选目标。对定义名使用同一手势可打开“查找用法”，查看已索引的引用。也可点击定义行左侧的标记，跳转到当前文件中的引用。
 
 ### `.api` 诊断
 
@@ -86,8 +86,8 @@
 rustup target add wasm32-wasip2
 openidea-plugin build .
 openidea-plugin check .
-openidea-plugin pack . --out dist/openidea-goctl-0.1.0-unsigned.oiplugin
-openidea-plugin check dist/openidea-goctl-0.1.0-unsigned.oiplugin
+openidea-plugin pack . --out dist/openidea-goctl-local-unsigned.oiplugin
+openidea-plugin check dist/openidea-goctl-local-unsigned.oiplugin
 ```
 
 也可以用 OpenIDEA 源码仓库运行 CLI。将 `OPENIDEA_DIR` 设为 OpenIDEA 仓库路径。macOS/Linux 示例：
@@ -97,7 +97,7 @@ export OPENIDEA_DIR=/path/to/openidea
 rustup target add wasm32-wasip2
 cargo run --manifest-path "$OPENIDEA_DIR/Cargo.toml" -p ide-host --bin openidea-plugin -- build .
 cargo run --manifest-path "$OPENIDEA_DIR/Cargo.toml" -p ide-host --bin openidea-plugin -- check .
-cargo run --manifest-path "$OPENIDEA_DIR/Cargo.toml" -p ide-host --bin openidea-plugin -- pack . --out dist/openidea-goctl-0.1.0-unsigned.oiplugin
+cargo run --manifest-path "$OPENIDEA_DIR/Cargo.toml" -p ide-host --bin openidea-plugin -- pack . --out dist/openidea-goctl-local-unsigned.oiplugin
 ```
 
 Windows PowerShell 环境变量写法：

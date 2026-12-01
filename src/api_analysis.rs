@@ -386,13 +386,45 @@ fn parse_fields(
             k += 1;
             continue;
         }
-        // A field: NAME TYPE [`tags`]  or embedded TYPE.
+        let next = next_non_comment(tokens, k + 1).filter(|&i| i < end);
+        // A name followed by a tag or a line break is an embedded type.
+        // An initial `*` is also an embedding, with the name after it.
+        let embedded = if text_of(text, token) == "*" {
+            next.filter(|&i| tokens[i].kind == TokenKind::Identifier)
+        } else if token.kind == TokenKind::Identifier
+            && next.is_none_or(|i| {
+                tokens[i].kind == TokenKind::String
+                    || text[token.end..tokens[i].start].contains('\n')
+            })
+        {
+            Some(k)
+        } else {
+            None
+        };
+        if let Some(name_idx) = embedded {
+            let ident = &tokens[name_idx];
+            let name = text_of(text, ident).to_owned();
+            let span = (ident.start, ident.end);
+            let tag = next_non_comment(tokens, name_idx + 1)
+                .filter(|&i| i < end && tokens[i].kind == TokenKind::String);
+            let tags = tag.map_or(Vec::new(), |i| collect_tags(text, tokens, i, i + 1));
+            model.type_refs.push(TypeRef {
+                name: name.clone(),
+                span,
+            });
+            model.fields.push(Field {
+                owner: owner.to_owned(),
+                name: name.clone(),
+                name_span: span,
+                type_name: Some(name),
+                type_span: Some(span),
+                tags,
+            });
+            k = tag.unwrap_or(name_idx) + 1;
+            continue;
+        }
         if token.kind == TokenKind::Identifier {
-            // Field name followed by a type token.
-            if let Some(type_idx) = next_non_comment(tokens, k + 1)
-                && type_idx < end
-                && !is_punct(text, &tokens[type_idx], "}")
-            {
+            if let Some(type_idx) = next {
                 let name = text_of(text, token).to_owned();
                 let name_span = (token.start, token.end);
                 let mut type_name = None;
@@ -423,7 +455,8 @@ fn parse_fields(
                         });
                     }
                 }
-                let tags = collect_tags(text, tokens, k + 1, end);
+                let next_field = skip_field(text, tokens, type_idx, end);
+                let tags = collect_tags(text, tokens, type_idx, next_field);
                 model.fields.push(Field {
                     owner: owner.to_owned(),
                     name,
@@ -432,8 +465,7 @@ fn parse_fields(
                     type_span,
                     tags,
                 });
-                // advance past this field's tokens up to a tag or line/newline
-                k = skip_field(text, tokens, k + 1, end);
+                k = next_field;
                 continue;
             }
         }
@@ -506,11 +538,9 @@ fn skip_field(text: &str, tokens: &[Token], from: usize, end: usize) -> usize {
         if is_punct(text, t, "}") {
             return k;
         }
-        // End of field: a string tag then next identifier.
         k += 1;
         if k < end
-            && tokens[k].kind == TokenKind::Identifier
-            && tokens[k].start > t.end
+            && (tokens[k].kind == TokenKind::Identifier || text_of(text, &tokens[k]) == "*")
             && text[t.end..tokens[k].start].contains('\n')
         {
             return k;
@@ -988,6 +1018,17 @@ pub fn find_definition(
     reader: &dyn ImportReader,
 ) -> Vec<DefTarget> {
     let model = parse(text);
+    // ⌘-click / ⌘B on a declaration's own name: answer with the declaration
+    // itself so the host treats it as a self-target and falls through to
+    // Find Usages, which reads the plugin index and lists every reference.
+    for t in &model.types {
+        if at >= t.name_span.0 && at <= t.name_span.1 {
+            return vec![DefTarget {
+                path: path.to_owned(),
+                span: t.name_span,
+            }];
+        }
+    }
     let Some(name) = type_ref_at(&model, at) else {
         return Vec::new();
     };
@@ -1211,6 +1252,68 @@ type User {
         let src = "syntax = \"v1\"\ntype User { id int64 `json:\"id\"` }\nservice u-api { @handler G get /u (User) returns (User) }\n";
         let issues = lint("/p/a.api", src, Some((1, 6)), &no_files());
         assert!(issues.is_empty(), "{issues:?}");
+    }
+
+    const EMBEDDED_FIELDS_API: &str = r#"syntax = "v1"
+type (
+  Info { ID string }
+  Extra { Count int64 }
+  Detail {
+    Info // embedded by value
+    Content string `json:"content"`
+    *Extra `json:"extra"`
+  }
+)
+"#;
+
+    #[test]
+    fn lint_does_not_treat_the_next_field_name_as_an_embedded_fields_type() {
+        let issues = lint("/p/a.api", EMBEDDED_FIELDS_API, Some((1, 10)), &no_files());
+        assert!(issues.is_empty(), "{issues:?}");
+    }
+
+    #[test]
+    fn definition_resolves_value_and_pointer_embeddings() {
+        for (usage, declaration, name) in [
+            ("Info //", "Info {", "Info"),
+            ("*Extra", "Extra {", "Extra"),
+        ] {
+            let at = EMBEDDED_FIELDS_API.find(usage).unwrap() + 1;
+            let start = EMBEDDED_FIELDS_API.find(declaration).unwrap();
+            let targets = find_definition("/p/a.api", EMBEDDED_FIELDS_API, at, &no_files());
+            assert_eq!(targets.len(), 1, "{usage}");
+            assert_eq!(targets[0].span, (start, start + name.len()));
+        }
+    }
+
+    #[test]
+    fn definition_on_declaration_name_returns_self_for_the_usages_flow() {
+        // ⌘-click / ⌘B on a declaration's own name: the host treats a
+        // self-target as "show usages", which reads the plugin index and
+        // lists every reference. Without this answer the host reports
+        // "no language server is running for this file" because .api has
+        // no server and the index only walks references.
+        let src = "syntax = \"v1\"\ntype Detail {\n  Info\n}\n";
+        let name_at = src.find("Detail").unwrap();
+        let at = name_at + 3;
+        let targets = find_definition("/p/a.api", src, at, &no_files());
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets[0].path, "/p/a.api");
+        assert_eq!(targets[0].span, (name_at, name_at + "Detail".len()));
+        // Caret at the very end of the name must count too.
+        let end = name_at + "Detail".len();
+        let targets = find_definition("/p/a.api", src, end, &no_files());
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets[0].span, (name_at, end));
+    }
+
+    #[test]
+    fn lint_reports_unresolved_embedded_types() {
+        let src = "syntax = \"v1\"\ntype Detail {\n  Missing\n}\n";
+        let issues = lint("/p/a.api", src, Some((1, 10)), &no_files());
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].code, "api.type.unresolved");
+        assert_eq!(&src[issues[0].span.0..issues[0].span.1], "Missing");
     }
 
     #[test]

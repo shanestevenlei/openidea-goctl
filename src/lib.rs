@@ -1109,6 +1109,30 @@ service user-api { @handler H post /x (Request) returns (Response) }"#;
     }
 
     #[test]
+    fn definition_provider_returns_self_on_declaration_name_for_the_usages_flow() {
+        // ⌘-click on a declaration's own name must answer the declaration so
+        // the host routes the click into Find Usages (the index lists every
+        // reference) instead of reporting "no language server".
+        let host = caps();
+        let source = "syntax = \"v1\"\ntype Detail {\n  Info\n}\n";
+        host.open_editor("/project/main.api", "api", source, &[]);
+        let doc = host.provider_document().unwrap();
+        let mut plugin = ApiPlugin;
+        let at = source.find("Detail").unwrap() + 3;
+        let result = plugin.definition(&doc, openidea_plugin::text::position(source, at));
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].path, "/project/main.api");
+        let name_at = source.find("Detail").unwrap();
+        assert_eq!(
+            result[0].range,
+            Range::new(
+                openidea_plugin::text::position(source, name_at),
+                openidea_plugin::text::position(source, name_at + "Detail".len())
+            )
+        );
+    }
+
+    #[test]
     fn syntax_provider_returns_highlights_outline_and_folding_for_api() {
         let mut plugin = ApiPlugin;
         let source = "type User {\n id int64\n}\n";

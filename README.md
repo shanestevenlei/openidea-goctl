@@ -24,13 +24,13 @@ The `.oiplugin` contains a WebAssembly component and is not tied to an operating
 
 ## Install
 
-1. Obtain the `.oiplugin` package. This version has no packaged release yet, so build it from source (see [Build and validate from source](#build-and-validate-from-source)); that produces `dist/openidea-goctl-0.1.0-unsigned.oiplugin`.
+1. Build the `.oiplugin` package using the [source build instructions](#build-and-validate-from-source). The local package is `dist/openidea-goctl-local-unsigned.oiplugin`.
 2. In OpenIDEA, open **Settings → Plugins → gear → Install Plugin from Package File…**.
 3. Select the package and reload OpenIDEA if prompted.
 
 This version ships an unsigned package, so OpenIDEA shows a warning in the capability dialog; installing from disk still works.
 
-When replacing an already installed build with the same `0.1.0` version, uninstall the existing plugin first. During development, remove any linked copy of this plugin before installing the package to avoid duplicate plugin IDs.
+When replacing an already installed build with the same version, uninstall the existing plugin first. During development, remove any linked copy of this plugin before installing the package to avoid duplicate plugin IDs.
 
 ## Use
 
@@ -56,7 +56,7 @@ Use OpenIDEA's **New File** flow to create one of the contributed templates:
 
 ### Navigate API types and references
 
-Use ⌘B or Ctrl-click on a type name in a route or field to navigate to its declaration, including slice, pointer, and array element types. Imported API files are included. When multiple declarations match, OpenIDEA offers the available targets. Use **Find Usages** on a declaration to list references, or click its gutter marker to choose among referring locations.
+Hold ⌘ and click a type name in a route or field to navigate to its declaration. On Windows/Linux, use Ctrl-click. Navigation also covers types inside slices, pointers, and arrays, and declarations imported through `import`. When multiple declarations match, OpenIDEA offers the available targets. Using the same gesture on a declaration's own name opens Find Usages with the indexed references. The declaration's gutter marker also jumps to references in the current file.
 
 ### `.api` diagnostics
 
@@ -86,8 +86,8 @@ With `openidea-plugin` already installed:
 rustup target add wasm32-wasip2
 openidea-plugin build .
 openidea-plugin check .
-openidea-plugin pack . --out dist/openidea-goctl-0.1.0-unsigned.oiplugin
-openidea-plugin check dist/openidea-goctl-0.1.0-unsigned.oiplugin
+openidea-plugin pack . --out dist/openidea-goctl-local-unsigned.oiplugin
+openidea-plugin check dist/openidea-goctl-local-unsigned.oiplugin
 ```
 
 To run the CLI from an OpenIDEA source checkout, set `OPENIDEA_DIR` to that checkout. For example, on macOS/Linux:
@@ -97,7 +97,7 @@ export OPENIDEA_DIR=/path/to/openidea
 rustup target add wasm32-wasip2
 cargo run --manifest-path "$OPENIDEA_DIR/Cargo.toml" -p ide-host --bin openidea-plugin -- build .
 cargo run --manifest-path "$OPENIDEA_DIR/Cargo.toml" -p ide-host --bin openidea-plugin -- check .
-cargo run --manifest-path "$OPENIDEA_DIR/Cargo.toml" -p ide-host --bin openidea-plugin -- pack . --out dist/openidea-goctl-0.1.0-unsigned.oiplugin
+cargo run --manifest-path "$OPENIDEA_DIR/Cargo.toml" -p ide-host --bin openidea-plugin -- pack . --out dist/openidea-goctl-local-unsigned.oiplugin
 ```
 
 Use PowerShell syntax for the environment variable on Windows:
